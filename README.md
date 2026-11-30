@@ -18,6 +18,8 @@ clip; the audio never leaves the device). Its source is in [`demo/`](demo/); it 
 experiment pipeline by [`notebooks/voiceguard_publish_space.ipynb`](notebooks/voiceguard_publish_space.ipynb), and
 the ONNX model is stored in the Space, not in git.
 
+The same ONNX model is on [Hugging Face](https://huggingface.co/MHkhan50/voiceguard-wavlm-l6-mlp) and [Kaggle Models](https://www.kaggle.com/models/muzammalhussain11/voiceguard-wavlm-l6-mlp); [`notebooks/voiceguard_model_quickstart.ipynb`](notebooks/voiceguard_model_quickstart.ipynb) scores 40 ASVspoof 2019 LA evaluation clips with it on a CPU.
+
 Informal checks by the author with the first demo model (v0.3 features; a handful of clips, not a benchmark): his
 own voice recorded on a laptop microphone scored 0.3% "AI voice", but a real English WhatsApp voice note uploaded as
 a file scored 97.4%, and 99.9% when the same note was played through a speaker and recorded again. A detector
