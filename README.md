@@ -4,6 +4,18 @@
 
 **Status:** v0.5.0: baseline experiments on ASVspoof 2019 LA under simulated phone-line conditions (v0.4), an out-of-domain test on In-the-Wild, a browser demo and a paper draft in [`paper/`](paper/). This is a research prototype, not a validated forensic detector.
 
+## In-the-Wild recalibration (v0.5.1)
+Refitting only the two-parameter LLR calibration on In-the-Wild clips from other speakers (20 speaker-disjoint splits per size, three seeds; full numbers in [`results/in_the_wild/itw_tables.md`](results/in_the_wild/itw_tables.md)):
+
+| WavLM model | Cllr, ASVspoof calibration | 100 clips | 500 clips | 2,000 clips | minCllr |
+|---|---|---|---|---|---|
+| L6 + MLP | 1.38 | unstable | 0.72 | 0.68 | 0.59 |
+| L6 + LogReg | 1.33 | unstable | 0.81 | 0.72 | 0.59 |
+| L3 + MLP | 0.96 | unstable | 0.80 | 0.76 | 0.65 |
+| L12 + LogReg | 3.09 | unstable | 4.47 | 1.74 | 0.72 |
+
+![In-the-Wild calibration](paper/figures/itw_calibration.png)
+
 ## Problem
 AI-generated and cloned speech can support impersonation and social-engineering attacks. Detectors can fail when the generator, language, recording channel, codec, or noise differs from training data.
 
@@ -173,6 +185,7 @@ clip, 61% of clips are shorter). Nothing is tuned on it. Code: `src/voiceguard/e
   informal WhatsApp false alarm reported above.
 
 ### Limitations of this baseline
+- The paper is English-only: training, development and both test sets (ASVspoof 2019 LA, In-the-Wild) are English speech; the cross-lingual stage named in the working title has not been run yet.
 - One English corpus. The licence and content audit for the cross-lingual stage is in [`docs/data_audit.md`](docs/data_audit.md): MLAAD is non-commercial (CC BY-NC 4.0) and has matching real speech (M-AILABS) in only 8 of its 51 languages.
 - The phone line and the Opus condition are simulated, not recorded over a real network or app.
 - Three classifier seeds, but one clip sample and one feature extraction; the sd does not cover sampling variation.

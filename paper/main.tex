@@ -1,18 +1,24 @@
-\documentclass[10pt,a4paper]{article}
-\usepackage[margin=2.2cm]{geometry}
+\documentclass[11pt,a4paper]{article}
+
 \usepackage[T1]{fontenc}
-\usepackage{lmodern}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage{courier}
+\usepackage[margin=2.5cm]{geometry}
 \usepackage{amsmath}
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{multirow}
-\usepackage[numbers,sort&compress]{natbib}
 \usepackage{xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{xurl}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{pdftitle={When the Channel Changes: Layer Choice, Calibration Transfer and a Padding Pitfall in Frozen-WavLM Speech Deepfake Detection},pdfauthor={Muzammal Hussain}}
-\usepackage{xurl}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\setlength{\emergencystretch}{3em}
 
-\title{When the Channel Changes: Layer Choice, Calibration Transfer and a Padding Pitfall in Frozen-WavLM Speech Deepfake Detection}
+\title{\textbf{When the Channel Changes: Layer Choice, Calibration Transfer and a Padding Pitfall in Frozen-WavLM Speech Deepfake Detection}}
 \author{Muzammal Hussain\\
 \small Independent researcher, Glasgow, United Kingdom\\
 \small \href{mailto:muzammal@masmatixinnovations.co.uk}{muzammal@masmatixinnovations.co.uk}\\
@@ -33,7 +39,9 @@ noise, where layers 3 and 12 reach 23.6\% and 27.0\%. On the out-of-domain In-th
 same model reaches 18.0\% EER and keeps the best ranking of layers. Calibration fitted on clean development data does
 not transfer: Cllr exceeds 1 bit in 5 of 8 WavLM models with noise and in 7 of 8 on In-the-Wild, while minCllr shows
 that the scores still separate the classes. With the threshold fixed on development data, the dominant error on
-In-the-Wild is real speech called fake (30.7\% of real clips against 7.0\% of fakes missed). We also document how
+In-the-Wild is real speech called fake (30.7\% of real clips against 7.0\% of fakes missed). Refitting the two-parameter calibration on 2,000 In-the-Wild clips from other speakers brings Cllr below 1
+bit for 7 of 8 WavLM models (layer 6 with the MLP: 1.38 to 0.68) and balances the errors, but 100 clips are not
+enough. We also document how
 zero-padding inside a batch changes WavLM Base+ features through its group-normalised first convolution: for clips
 shorter than 2\,s, the log-likelihood ratio moved by 2.98 on average and 11\% of three-way verdicts changed. Code,
 result files and a browser demo are public.
@@ -247,7 +255,43 @@ layers 9 and 12 call 70--93\% of real clips fake while missing at most 4.5\% of 
 balanced errors (14.3\% and 21.7\%). Under the demo rule, the published model (layer 6, MLP, seed 42) shows 15.7\%
 of real clips as likely AI-generated, 34.6\% as uncertain and 49.7\% as likely real; it shows 83.2\% of fakes as
 likely AI-generated and 2.9\% as likely real. For a detector trained on clean studio-quality corpora, the cost of a
-new domain thus falls mostly on genuine speakers.
+new domain thus falls mostly on genuine speakers. Figure~\ref{fig:errors} shows the same one-sided pattern for every WavLM model.
+
+\subsection{A few thousand matched clips repair calibration; a hundred do not}
+\label{sec:recal}
+The gap between Cllr and minCllr suggests that the scores could be made useful on In-the-Wild by refitting only
+the two-parameter LLR map. We tested this without touching the classifiers: for each model and seed, the map (and
+the EER threshold) was refitted on $n = 100$, 500 or 2,000 In-the-Wild clips drawn from randomly chosen speakers,
+and Cllr and both error rates were measured on all clips of the other speakers (about 29,000 to 31,000 clips; 20
+random speaker splits per size and seed). Figure~\ref{fig:recal} (right) shows the result for the MLP heads.
+
+With 2,000 clips, Cllr fell below 1 bit for 7 of the 8 WavLM models: for layer 6 from 1.38 to 0.68 with the MLP
+and from 1.33 to 0.72 with logistic regression, against a minCllr of about 0.59, and for layer 3 with the MLP from
+0.96 to 0.76. Only layer 12 with logistic regression stayed above 1 (1.74). With 500 clips the better layers were
+already close (layer 6: 0.72 and 0.81), but layers 9 and 12 were not. With 100 clips the refit was unreliable: on
+some speaker splits the few clips from one or two speakers produced a map far worse than none, so the mean Cllr rose
+(for example to 14.7 for layer 6 with the MLP). The refitted threshold also balanced the errors: for layer 6 with
+the MLP, real clips called fake fell from 30.7\% to 19.5\% while missed fakes rose from 7.0\% to 19.5\%
+(Figure~\ref{fig:errors}). The MFCC baselines, whose minCllr is 1.0, cannot be helped by any recalibration.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/itw_calibration.pdf}
+  \caption{In-the-Wild. Left: Cllr with the calibration fitted on ASVspoof development data, and minCllr, the
+  best any monotonic calibration could reach (mean of three seeds). Right: Cllr on clips of unseen speakers after
+  refitting the two-parameter map on $n$ In-the-Wild clips from other speakers (mean over three seeds and 20
+  speaker splits); dotted lines: minCllr; dashed: 1 bit.}
+  \label{fig:recal}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/itw_errors.pdf}
+  \caption{In-the-Wild error rates at the threshold fixed on ASVspoof development data (filled, seed 42) and at a
+  threshold refitted on 2,000 In-the-Wild clips from other speakers (open, mean over seeds and splits, scored on
+  the remaining speakers).}
+  \label{fig:errors}
+\end{figure}
 
 \begin{table}[t]
 \centering
@@ -308,8 +352,9 @@ matches the one-sided error measured on In-the-Wild.
 Three practical lessons follow. First, a layer that is best on clean data is not necessarily robust: layers 3 and 6
 are close on clean audio but differ by a factor of three on the phone line, and layer 6 also transfers best to
 In-the-Wild. Second, calibration should be checked under the target channel: minCllr shows that much of the loss
-under shift is calibration, which could in principle be repaired with a small amount of matched data, whereas a clean
-EER says nothing about it. Third, the first failure that users meet is a false alarm on genuine speech, which argues
+under shift is calibration, and refitting two parameters on 500 to 2,000 matched clips from other speakers repairs
+most of it for the better layers (Section~\ref{sec:recal}), whereas 100 clips are not enough and a clean EER says
+nothing about it. Third, the first failure that users meet is a false alarm on genuine speech, which argues
 for an explicit ``uncertain'' outcome and for reporting both error rates at a fixed threshold.
 
 A detector of this kind should not be used on its own to accuse a person of using a synthetic voice: with the error pattern above, a genuine speaker on an unfamiliar channel is the most likely victim of a wrong verdict. Our demo shows an ``uncertain'' band and a notice that it is not a forensic tool.
