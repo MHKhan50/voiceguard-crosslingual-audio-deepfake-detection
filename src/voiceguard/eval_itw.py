@@ -161,6 +161,58 @@ def score_model(model, cal, dev_raw, dev_y, x, y) -> Dict:
 
 
 SUMMARY = ("eer", "auc", "cllr", "min_cllr", "ece")
+RECAL_SIZES = (100, 500, 2000)
+
+
+def speaker_split(speakers: np.ndarray, y: np.ndarray, n: int, rng: np.random.Generator):
+    """Calibration clips: n clips drawn from whole speakers taken in random order until both classes and at least n
+    clips are covered; every other speaker's clips are the evaluation set (speaker-disjoint)."""
+    order = rng.permutation(np.unique(speakers))
+    chosen, count = [], 0
+    for spk in order:
+        chosen.append(spk)
+        count += int(np.sum(speakers == spk))
+        pool = np.isin(speakers, chosen)
+        if count >= n and len(np.unique(y[pool])) == 2:
+            break
+    pool_idx = np.flatnonzero(np.isin(speakers, chosen))
+    cal = np.sort(rng.choice(pool_idx, size=min(n, len(pool_idx)), replace=False))
+    if len(np.unique(y[cal])) < 2:  # make sure both classes are present
+        for cls in (0, 1):
+            if not np.any(y[cal] == cls):
+                cal = np.sort(np.append(cal, rng.choice(pool_idx[y[pool_idx] == cls])))
+    evl = np.flatnonzero(~np.isin(speakers, chosen))
+    return cal, evl
+
+
+def recalibration_study(raw: np.ndarray, y: np.ndarray, speakers: np.ndarray, sizes=RECAL_SIZES, reps: int = 20,
+                        seed: int = 0) -> Dict[str, Dict[str, float]]:
+    """Refit the two-parameter LLR map (and the EER threshold) on n In-the-Wild clips from some speakers, then score
+    the clips of all other speakers. Reported: Cllr after refitting, minCllr on the same evaluation clips, and the
+    error rates at the refitted threshold."""
+    from sklearn.metrics import roc_curve
+    rng = np.random.default_rng(seed)
+    out = {}
+    for n in sizes:
+        if n > len(y) // 2:  # too few clips left to evaluate on (quick runs with --limit)
+            continue
+        rows = []
+        for _ in range(reps):
+            cal_i, ev_i = speaker_split(speakers, y, n, rng)
+            if len(np.unique(y[ev_i])) < 2:
+                continue
+            c = pipeline.LLRCalibrator().fit(raw[cal_i], y[cal_i])
+            llr = c.llr(raw[ev_i])
+            fpr, tpr, thr = roc_curve(y[cal_i], raw[cal_i])
+            t = float(thr[int(np.nanargmin(np.abs((1 - tpr) - fpr)))])
+            rows.append({"cllr": M.cllr(y[ev_i], llr), "min_cllr": M.min_cllr(y[ev_i], raw[ev_i]),
+                         "false_alarm": float(np.mean(raw[ev_i][y[ev_i] == 0] >= t)),
+                         "miss": float(np.mean(raw[ev_i][y[ev_i] == 1] < t)), "eval_clips": int(len(ev_i))})
+        if not rows:
+            continue
+        out[str(n)] = {k: {"mean": float(np.mean([r[k] for r in rows])), "std": float(np.std([r[k] for r in rows]))}
+                       for k in rows[0]}
+    return out
 
 
 def write_tables(res: Dict, out: str) -> None:
@@ -189,6 +241,15 @@ def write_tables(res: Dict, out: str) -> None:
         L.append("| %s | %.1f | %.1f | %.1f | %.1f | %.1f | %.1f |" % (
             k, 100 * d["bona_fide"]["fake"], 100 * d["bona_fide"]["uncertain"], 100 * d["bona_fide"]["real"],
             100 * d["spoof"]["fake"], 100 * d["spoof"]["uncertain"], 100 * d["spoof"]["real"]))
+    if "recalibration" in res:
+        L += ["", "## Recalibration on a few In-the-Wild clips (speaker-disjoint; mean over seeds and splits)", "",
+              "| Model | Clips used | Cllr before | Cllr after | minCllr | Real called fake | Fake missed |",
+              "|---|---|---|---|---|---|---|"]
+        for k in keys:
+            for n, r in res["recalibration"].get(k, {}).items():
+                L.append("| %s | %s | %.3f | %.3f | %.3f | %.1f%% | %.1f%% |" % (
+                    k, n, res["seed_summary"][k]["cllr"]["mean"], r["cllr"], r["min_cllr"],
+                    100 * r["false_alarm"], 100 * r["miss"]))
     with open(os.path.join(out, "itw_tables.md"), "w") as fh:
         fh.write("\n".join(L) + "\n")
 
@@ -207,6 +268,7 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=42, help="seed of the ASVspoof dev sample (as in run_kaggle)")
     ap.add_argument("--clf-seeds", default="42,43,44")
     ap.add_argument("--limit", type=int, default=0, help="0 = all clips (for quick checks only)")
+    ap.add_argument("--recal-reps", type=int, default=20, help="random speaker splits per calibration size")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
     os.makedirs(args.cache, exist_ok=True)
@@ -253,6 +315,7 @@ def main() -> None:
     Fit = feats("itw%d_clean_nopad.npz" % len(rows), [os.path.join(args.clips16k, r["file"]) for r in rows])
     print("features done in %.1f min" % ((time.time() - t_start) / 60), flush=True)
 
+    speakers = np.array([r["speaker"] for r in rows])
     ytr = np.array([u.label for u in train])
     ydv = np.array([u.label for u in dev])
     seeds = [int(s) for s in args.clf_seeds.split(",") if s.strip()]
@@ -269,7 +332,13 @@ def main() -> None:
                 dev_raw = model.predict_proba(Fdv[feat].astype(np.float32))[:, 1]
                 cal = pipeline.LLRCalibrator().fit(dev_raw, ydv)
                 per[s] = score_model(model, cal, dev_raw, ydv, Fit[feat].astype(np.float32), y)
+                raw_itw = model.predict_proba(Fit[feat].astype(np.float32))[:, 1]
+                np.save(os.path.join(args.out, "scores_%s_seed%d.npy" % (key.replace("+", "_"), s)), raw_itw)
+                per[s]["recalibration"] = recalibration_study(raw_itw, y, speakers, reps=args.recal_reps, seed=s)
             res["runs"][key] = per[seeds[0]]
+            res.setdefault("recalibration", {})[key] = {
+                n: {m: float(np.mean([per[s]["recalibration"][n][m]["mean"] for s in seeds]))
+                    for m in per[seeds[0]]["recalibration"][n]} for n in per[seeds[0]]["recalibration"]}
             res["seed_summary"][key] = {m: {"mean": float(np.mean([per[s][m] for s in seeds])),
                                             "std": float(np.std([per[s][m] for s in seeds], ddof=1))
                                             if len(seeds) > 1 else 0.0,
