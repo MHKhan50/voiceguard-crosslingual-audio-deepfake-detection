@@ -135,7 +135,7 @@ Clips in a batch are grouped by exact length, so no clip is zero-padded (Section
 A raw classifier score $p$ is mapped to a log-likelihood ratio $\ell = a\,\mathrm{logit}(p) + b$ by logistic
 regression on the development set with equal total weight for each class, so that the map does not absorb the class
 mix of the development sample. A posterior for any stated spoof prior $\pi$ is $\sigma(\ell + \mathrm{logit}\,\pi)$.
-We report the EER (with a bootstrap 95\% interval in the released tables), the ROC AUC, and
+We report the EER (with a bootstrap\cite{efron1993bootstrap} 95\% interval in the released tables), the ROC AUC, and
 \begin{equation}
 C_\mathrm{llr} = \frac{1}{2\ln 2}\left[\frac{1}{N_s}\sum_{i\in s}\ln\!\left(1+e^{-\ell_i}\right)
 + \frac{1}{N_b}\sum_{j\in b}\ln\!\left(1+e^{\ell_j}\right)\right],
