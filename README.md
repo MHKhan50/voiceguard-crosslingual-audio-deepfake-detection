@@ -7,11 +7,11 @@
 ## In-the-Wild recalibration (v0.5.1)
 Refitting only the two-parameter LLR calibration on In-the-Wild clips from other speakers (20 speaker-disjoint splits per size, three seeds; full numbers in [`results/in_the_wild/itw_tables.md`](results/in_the_wild/itw_tables.md)):
 
-| WavLM model | Cllr, ASVspoof calibration | 100 clips | 500 clips | 2,000 clips | minCllr |
+| WavLM model | Cllr, ASVspoof calibration | 100 clips | 500 clips | 2,000 clips | minCllr (2,000-clip splits) |
 |---|---|---|---|---|---|
 | L6 + MLP | 1.38 | unstable | 0.72 | 0.68 | 0.59 |
-| L6 + LogReg | 1.33 | unstable | 0.81 | 0.72 | 0.59 |
-| L3 + MLP | 0.96 | unstable | 0.80 | 0.76 | 0.65 |
+| L6 + LogReg | 1.33 | unstable | 0.81 | 0.72 | 0.58 |
+| L3 + MLP | 0.96 | unstable | 0.80 | 0.76 | 0.64 |
 | L12 + LogReg | 3.09 | unstable | 4.47 | 1.74 | 0.72 |
 
 ![In-the-Wild calibration](paper/figures/itw_calibration.png)
@@ -165,7 +165,7 @@ In-the-Wild dataset (Müller et al., Interspeech 2022; 19,963 bona fide, 11,816 
 clip, 61% of clips are shorter). Nothing is tuned on it. Code: `src/voiceguard/eval_itw.py`; notebook:
 `notebooks/voiceguard_in_the_wild.ipynb`; full tables: [`results/in_the_wild/itw_tables.md`](results/in_the_wild/itw_tables.md).
 
-| Model (mean of 3 seeds) | ASVspoof clean EER % | In-the-Wild EER % | AUC | Cllr | minCllr |
+| Model (mean of 3 seeds) | ASVspoof clean EER % | In-the-Wild EER % | AUC | Cllr | minCllr (2,000-clip splits) |
 |---|---:|---:|---:|---:|---:|
 | WavLM layer 3 + MLP | 2.1 | 20.7 (sd 3.5) | 0.860 | 0.96 | 0.65 |
 | WavLM layer 6 + MLP | 1.7 | 18.0 (sd 1.5) | 0.888 | 1.38 | 0.59 |
