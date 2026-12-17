@@ -4,7 +4,7 @@
 
 **Status:** v0.5.0: baseline experiments on ASVspoof 2019 LA under simulated phone-line conditions (v0.4), an out-of-domain test on In-the-Wild, a browser demo and a paper draft in [`paper/`](paper/). This is a research prototype, not a validated forensic detector.
 
-## In-the-Wild recalibration (v0.5.1)
+## In-the-Wild recalibration (v0.6.0)
 Refitting only the two-parameter LLR calibration on In-the-Wild clips from other speakers (20 speaker-disjoint splits per size, three seeds; full numbers in [`results/in_the_wild/itw_tables.md`](results/in_the_wild/itw_tables.md)):
 
 | WavLM model | Cllr, ASVspoof calibration | 100 clips | 500 clips | 2,000 clips | minCllr (2,000-clip splits) |
