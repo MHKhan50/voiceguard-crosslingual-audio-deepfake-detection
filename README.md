@@ -216,3 +216,9 @@ Software archive (v0.5.0) on Zenodo: [doi:10.5281/zenodo.24139946](https://doi.o
 
 ## Licence
 Code: MIT (see [`LICENSE`](LICENSE)). The ASVspoof 2019 and In-the-Wild audio are not included and remain under their own licences.
+
+## Authors
+
+**Muzammal Hussain**
+
+Software engineer, data scientist and AI researcher based in Glasgow, United Kingdom (ORCID: [0009-0001-2570-5686](https://orcid.org/0009-0001-2570-5686)).
