@@ -1,5 +1,7 @@
 # VoiceGuard: speech deepfake detection under phone-line conditions
 
+[![tests](https://github.com/MHKhan50/voiceguard-crosslingual-audio-deepfake-detection/actions/workflows/tests.yml/badge.svg)](https://github.com/MHKhan50/voiceguard-crosslingual-audio-deepfake-detection/actions/workflows/tests.yml)
+
 **Working title:** Beyond Clean Audio: Calibrated Cross-Lingual Detection of AI-Generated Speech under Telephony Degradation and Unseen Voice Generators.
 
 **Status:** v0.5.0: baseline experiments on ASVspoof 2019 LA under simulated phone-line conditions (v0.4), an out-of-domain test on In-the-Wild, a browser demo and a paper draft in [`paper/`](paper/). This is a research prototype, not a validated forensic detector.
