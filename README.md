@@ -21,8 +21,10 @@ Refitting only the two-parameter LLR calibration on In-the-Wild clips from other
 ## Problem
 AI-generated and cloned speech can support impersonation and social-engineering attacks. Detectors can fail when the generator, language, recording channel, codec, or noise differs from training data.
 
-## Proposed application
-A Hugging Face demo where a user uploads a short audio clip and receives a risk estimate (likely bona-fide / likely synthetic or manipulated / uncertain), calibrated confidence, audio-quality warnings, and limitations. It must not claim forensic certainty or replace bank or law-enforcement checks.
+## Application
+A browser demo (below) takes a short audio clip and returns a three-way verdict (likely real / uncertain / likely
+AI-generated) with a calibrated score and its limitations. It does not claim forensic certainty and must not replace
+bank or law-enforcement checks.
 
 ## Demo
 **Try it: [huggingface.co/spaces/MHkhan50/voiceguard-fake-voice-check](https://huggingface.co/spaces/MHkhan50/voiceguard-fake-voice-check)**
@@ -44,8 +46,18 @@ After the padding fix (v0.4 demo model), the same WhatsApp file scored 93.6% ("U
 the note 95.5% ("Likely AI-generated") and a new laptop recording 0.0%: better, but the false alarm on replayed audio
 remains.
 
-## Proposed contribution
-Study generator-disjoint generalisation, cross-language variation, telephone-channel degradation, calibration and selective abstention, and resource-efficient inference. The literature check and an honest statement of what is and is not new are in [`docs/related_work.md`](docs/related_work.md).
+## Main findings (paper)
+- **The layer matters more than the classifier.** Across four WavLM Base+ layers, two classifiers, three seeds and
+  four channel conditions, layer 6 with a small MLP keeps a mean EER of 1.7%, 2.2% and 2.1% on clean, phone and
+  Opus audio and 8.1% with noise, where layers 3 and 12 reach 23.6% and 27.0%.
+- **Out of domain it holds its rank, not its error.** On In-the-Wild (31,779 clips) the same model reaches 18.0% EER.
+- **Calibration fitted on clean data does not transfer**, and the dominant error on real-world audio is real speech
+  called fake (30.7% of real clips against 7.0% of fakes missed). Refitting two calibration parameters on 2,000
+  clips from other speakers repairs most of it; 100 clips are not enough.
+- **Zero-padding inside a batch changes WavLM Base+ features**: for clips under 2 s the log-likelihood ratio moved by
+  2.98 on average and 11% of verdicts changed. Clips are now grouped by exact length.
+
+What is and is not new is set out in [`docs/related_work.md`](docs/related_work.md).
 
 ## Research questions
 1. How much does performance degrade on unseen voice generators?
@@ -54,11 +66,11 @@ Study generator-disjoint generalisation, cross-language variation, telephone-cha
 4. Can calibration and abstention reduce high-confidence errors under distribution shift?
 5. What accuracy/latency/memory trade-off is achievable with a compact model?
 
-## Planned technical route
-Start with frozen WavLM or wav2vec 2.0 representations plus a lightweight neural classifier. Compare with acoustic-feature baselines and, if feasible, AASIST. Use group-aware splits by speaker, corpus, and generator. Calibrate only on a separate validation set.
-
-## Planned deliverables
-Runnable training/evaluation code; documented dataset and split manifests; robustness benchmark; model card; Hugging Face demo; research manuscript with statistical analysis and limitations.
+## Method
+Each clip is cut to 4 s, passed through the channel condition (clean, simulated narrow-band phone line, the same
+line with 15 dB noise, Opus at 16 kbps) and normalised. Hidden states 3, 6, 9 and 12 of frozen WavLM Base+ are
+mean-pooled; an MFCC baseline is included. Each feature set feeds logistic regression and a one-hidden-layer MLP
+(seeds 42-44). Calibration is fitted on the development split only. Paper: [`paper/`](paper/).
 
 ## Baseline experiments (v0.4)
 A pilot on one well-documented dataset before the cross-lingual stage.
